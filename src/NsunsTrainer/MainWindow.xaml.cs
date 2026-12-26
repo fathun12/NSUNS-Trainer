@@ -1,13 +1,16 @@
-﻿using System.Windows;
+﻿using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using NsunsTrainer.Services;
 using NsunsTrainer.ViewModels;
-using Wpf.Ui.Appearance;
-using Wpf.Ui.Controls;
 
 namespace NsunsTrainer;
 
-public partial class MainWindow : FluentWindow
+public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel = new();
     private HotkeyService? _hotkeys;
@@ -16,16 +19,55 @@ public partial class MainWindow : FluentWindow
 
     public MainWindow()
     {
-        // Hanko red-orange accent for toggles and primary buttons.
-        ApplicationAccentColorManager.Apply(Color.FromRgb(0xE4, 0x57, 0x2E), ApplicationTheme.Dark);
-
+        SystemTheme.Apply();
         DataContext = _viewModel;
         InitializeComponent();
+        int rows = _viewModel.ValueFeatures.Count() + _viewModel.Toggles.Count;
+        Height = Math.Min(132 + rows * 44 + 52, SystemParameters.WorkArea.Height);
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+    private IntPtr WindowMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int SettingChanged = 0x001A;
+        if (message == SettingChanged) SystemTheme.Apply();
+        return IntPtr.Zero;
+    }
+
+    private void OnIndonesian(object sender, RoutedEventArgs e) => _viewModel.Ui.SetLanguage(false);
+    private void OnEnglish(object sender, RoutedEventArgs e) => _viewModel.Ui.SetLanguage(true);
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+
+    private void OnRootMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Keyboard.FocusedElement is not TextBox) return;
+        var node = e.OriginalSource as DependencyObject;
+        while (node is not null and not TextBox)
+            node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+        if (node is null) Root.Focus();
+    }
+
+    private void OnBoxKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || sender is not TextBox box) return;
+
+        if (box.Tag as string == "value" && box.DataContext is FeatureItem feature)
+            feature.ApplyCommand.Execute(null);
+        else
+            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        Root.Focus();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        IntPtr handle = new WindowInteropHelper(this).Handle;
+        int round = 2;
+        DwmSetWindowAttribute(handle, 33, ref round, sizeof(int));
+        HwndSource.FromHwnd(handle)?.AddHook(WindowMessage);
         _hotkeys = new HotkeyService(this);
         _viewModel.AttachHotkeys(_hotkeys);
         CreateTray();
@@ -33,7 +75,7 @@ public partial class MainWindow : FluentWindow
 
     private void OnToggleClick(object sender, RoutedEventArgs e)
     {
-        if (sender is ToggleSwitch toggle && toggle.DataContext is IToggleRow row)
+        if (sender is ToggleButton toggle && toggle.DataContext is IToggleRow row)
             Sfx.PlayWhenSettled(row, toggle.IsChecked == true);
     }
 

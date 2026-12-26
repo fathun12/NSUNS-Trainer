@@ -147,6 +147,7 @@ public static class GameData
                 new CodePatch
                 {
                     Label = "Damage Multiplier",
+                    MaxMultiplier = 1000000000,
                     Pattern = "?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 76 ?? C7 41 10 00 00 00",
                     InstructionOffset = 0,
                     OriginalBytes = "F3 0F 5C C2 0F 2F C8",

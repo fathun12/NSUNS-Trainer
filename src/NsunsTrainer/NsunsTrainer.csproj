@@ -23,6 +23,8 @@
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
+    <Resource Include="Assets\header.jpg" />
+    <Resource Include="Assets\footer.jpg" />
     <EmbeddedResource Include="Assets\Sounds\enable.wav" LogicalName="Sounds.enable.wav" />
     <EmbeddedResource Include="Assets\Sounds\disable.wav" LogicalName="Sounds.disable.wav" />
   </ItemGroup>

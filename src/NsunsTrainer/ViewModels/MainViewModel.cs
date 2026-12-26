@@ -19,6 +19,7 @@ public partial class MainViewModel : ObservableObject
     private HotkeyService? _hotkeys;
 
     public TrainerSession Session { get; } = new();
+    public UiState Ui { get; private set; } = null!;
     public ObservableCollection<FeatureItem> Features { get; } = new();
     public ObservableCollection<PatchItem> Patches { get; } = new();
     public IEnumerable<FeatureItem> ValueFeatures => Features.Where(f => !f.IsSwitch && !f.IsHidden);
@@ -59,7 +60,7 @@ public partial class MainViewModel : ObservableObject
         _instant = new InstantAwakeningItem(Features, Patches);
 
         var rows = new List<IToggleRow>();
-        rows.AddRange(Patches);
+        rows.AddRange(Patches.Where(p => p.Title != "One Hit Kill"));
         rows.AddRange(Features.Where(f => f.IsSwitch));
         rows.Add(_instant);
         foreach (var row in rows.OrderBy(r => OrderOf(r.Title)))
@@ -69,7 +70,12 @@ public partial class MainViewModel : ObservableObject
         foreach (var t in Toggles) t.HotkeyEdited += OnHotkeyEdited;
 
         LoadMultipliers();
-        foreach (var p in Patches.Where(p => p.ShowMultiplier)) p.MultiplierEdited += SaveMultipliers;
+        foreach (var p in Patches.Where(p => p.ShowMultiplier))
+        {
+            p.NormalizeChoice();
+            p.MultiplierEdited += SaveMultipliers;
+        }
+        foreach (var f in Features) f.UseDefault();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => OnTick();
@@ -79,6 +85,7 @@ public partial class MainViewModel : ObservableObject
         var thread = new Thread(FreezeLoop) { IsBackground = true, Name = "FreezeLoop" };
         thread.Start();
 
+        Ui = new UiState(this);
         TryAutoConnect();
     }
 
